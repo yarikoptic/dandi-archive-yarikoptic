@@ -224,6 +224,12 @@ class AssetRequestSerializer(serializers.Serializer):
         # will be caught further up the stack and be converted to a DRF ValidationError
         validate_asset_path(data['metadata']['path'])
 
+        # dandischema >= 0.13 serializes a `BareAsset` (e.g., as made by its `nwb2asset`) with
+        # schemaKey "BareAsset", but the archive stores and validates asset metadata as an
+        # `Asset`. dandi-cli >= 0.77 sends "Asset" itself; accept "BareAsset" from other clients.
+        if data['metadata'].get('schemaKey') == 'BareAsset':
+            data['metadata']['schemaKey'] = 'Asset'
+
         data['metadata'].setdefault('schemaVersion', DANDI_SCHEMA_VERSION)
         return data
 

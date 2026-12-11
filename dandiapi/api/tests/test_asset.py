@@ -741,6 +741,35 @@ def test_asset_create(api_client, asset_blob):
     assert draft_version.status == Version.Status.PENDING
 
 
+@pytest.mark.ai_generated
+@pytest.mark.django_db
+@pytest.mark.parametrize('schema_key', ['Asset', 'BareAsset'])
+def test_asset_create_schema_key(api_client, asset_blob, schema_key):
+    """Metadata with schemaKey "BareAsset" (dandischema >= 0.13) is stored as an `Asset`."""
+    user = UserFactory.create()
+    draft_version = DraftVersionFactory.create(dandiset__owners=[user])
+    api_client.force_authenticate(user=user)
+
+    metadata = {
+        'schemaKey': schema_key,
+        'schemaVersion': DANDI_SCHEMA_VERSION,
+        'encodingFormat': 'application/x-nwb',
+        'path': 'sub-1/sub-1.nwb',
+    }
+    resp = api_client.post(
+        f'/api/dandisets/{draft_version.dandiset.identifier}'
+        f'/versions/{draft_version.version}/assets/',
+        {'metadata': metadata, 'blob_id': asset_blob.blob_id},
+    )
+    assert resp.status_code == 200
+    asset = Asset.objects.get(asset_id=resp.json()['asset_id'])
+    assert asset.metadata['schemaKey'] == 'Asset'
+
+    validate_pending_asset_metadata()
+    asset.refresh_from_db()
+    assert asset.status == Asset.Status.VALID, asset.validation_errors
+
+
 @pytest.mark.parametrize(
     ('path', 'expected_status_code'),
     [
